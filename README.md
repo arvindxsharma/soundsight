@@ -4,7 +4,9 @@
 important sounds (smoke alarm, doorbell, knock, phone, whistle, timer, baby, dog) and shows them as clear visual
 alerts, with vibration on Android phones. The sound model runs **inside the browser**, so audio never leaves the device.
 
-**Live demo:** _add your Render link here after deploying ([DEPLOY.md](DEPLOY.md))._
+**Live demo: [soundsight-web.onrender.com](https://soundsight-web.onrender.com/)** (open in Chrome, allow the
+microphone, or press **Sounds → Show test alert**). No account needed. Signing in can take up to a minute the
+first time, because the free server wakes up.
 
 > ⚠️ **Safety:** SoundSight is an assistive prototype. It can miss sounds. It is **not** a certified safety device
 > and must never replace a real smoke alarm, a visual (strobe) smoke alarm or a bed shaker.
