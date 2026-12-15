@@ -1,0 +1,28 @@
+# Optional: run PostgreSQL and the API in Docker instead of installing them.
+#   docker compose -f infra/docker-compose.yml up --build
+# Then run the web app with: cd web && npm run dev
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: soundsight
+      POSTGRES_PASSWORD: soundsight_dev
+      POSTGRES_DB: soundsight
+    ports: ["5433:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "soundsight"]
+      interval: 5s
+      retries: 10
+  api:
+    build:
+      context: ..
+      dockerfile: infra/api.Dockerfile
+    environment:
+      ConnectionStrings__Default: Host=db;Port=5432;Database=soundsight;Username=soundsight;Password=soundsight_dev
+    ports: ["5080:8080"]
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  pgdata:

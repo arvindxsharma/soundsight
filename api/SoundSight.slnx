@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="SoundSight.Api.Tests/SoundSight.Api.Tests.csproj" />
+  <Project Path="SoundSight.Api/SoundSight.Api.csproj" />
+</Solution>

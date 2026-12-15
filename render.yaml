@@ -1,0 +1,60 @@
+# Render Blueprint: creates everything on the free plan.
+#   Dashboard → New → Blueprint → pick this repository.
+#
+# soundsight-web  Static site (never sleeps). This is the link to share. Listening, alerts, settings,
+#                 history, teach-a-sound and insights all work here with no server (guest mode).
+# soundsight-api  ASP.NET Core API (free plan sleeps after 15 min idle; the web app wakes it in the
+#                 background). Needed only for sign-in, sync and caregiver alerts.
+# soundsight-db   PostgreSQL (free plan expires 30 days after creation).
+
+services:
+  - type: web
+    name: soundsight-web
+    runtime: static
+    buildCommand: cd web && npm ci && npm run build
+    staticPublishPath: ./web/dist
+    pullRequestPreviewsEnabled: false
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: VITE_API_URL
+        fromService:
+          type: web
+          name: soundsight-api
+          envVarKey: RENDER_EXTERNAL_URL
+    headers:
+      - path: /models/*
+        name: Cache-Control
+        value: public, max-age=604800
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: no-referrer
+
+  - type: web
+    name: soundsight-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./infra/api.Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: soundsight-db
+          property: connectionString
+      - key: CORS_ORIGINS
+        fromService:
+          type: web
+          name: soundsight-web
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: Retention__Days
+        value: "90"
+
+databases:
+  - name: soundsight-db
+    plan: free
+    databaseName: soundsight
+    user: soundsight

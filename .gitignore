@@ -1,0 +1,18 @@
+# Node / web
+node_modules/
+web/dist/
+web/public/mediapipe/
+web/public/models/
+*.tsbuildinfo
+
+# .NET
+bin/
+obj/
+*.user
+TestResults/
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/
+.env
