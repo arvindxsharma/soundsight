@@ -48,9 +48,9 @@ export function SoundsPage({ ctx }: { ctx: AppContext }) {
   return (
     <section aria-labelledby="sounds-title">
       <h1 id="sounds-title">Sounds</h1>
-      <p className="lead">Choose which sounds give an alert, and how strong the alert is.</p>
+      <p className="lead">Choose which sounds give an alert, and how strong each alert is.</p>
 
-      <div className="card row-wrap">
+      <div className="card profile-bar">
         <label className="field">
           <span>Profile</span>
           <select value={activeProfile.id} onChange={(e) => void switchProfile(e.target.value)}>
@@ -62,7 +62,7 @@ export function SoundsPage({ ctx }: { ctx: AppContext }) {
           </select>
         </label>
         <fieldset className="field quiet">
-          <legend>Quiet hours (mute “low” sounds)</legend>
+          <legend>Quiet hours: low-priority sounds are muted</legend>
           <label>
             From{' '}
             <input
@@ -81,7 +81,7 @@ export function SoundsPage({ ctx }: { ctx: AppContext }) {
           </label>
         </fieldset>
         <span className="save-state" role="status">
-          {saving ? 'Saving…' : error ? `Not saved: ${error}` : 'Saved'}
+          {saving ? 'Saving…' : error ? `Not saved: ${error}` : 'All changes saved'}
         </span>
       </div>
 
@@ -90,77 +90,105 @@ export function SoundsPage({ ctx }: { ctx: AppContext }) {
           const r = rules[s.id];
           if (!r) return null;
           const id = `s-${s.id}`;
+          const sensitivity = Math.round((1 - r.threshold) * 100);
           return (
-            <li key={s.id} className="card sound-row" style={{ borderLeftColor: r.colour }}>
-              <div className="sound-head">
+            <li
+              key={s.id}
+              className={r.enabled ? 'strip' : 'strip off'}
+              style={{ ['--sound' as string]: r.colour }}
+            >
+              <div className="strip-head">
                 <span className="sound-icon" aria-hidden="true">
                   {s.icon}
                 </span>
-                <h2 id={`${id}-name`}>{s.name}</h2>
-                {s.custom && <span className="chip-tag">your sound</span>}
+                <h2 id={`${id}-name`} className="strip-name">
+                  {s.name}
+                  {s.custom && <span className="chip-tag">Your sound</span>}
+                </h2>
                 <label className="switch">
                   <input
                     type="checkbox"
+                    role="switch"
                     checked={r.enabled}
                     onChange={(e) => updateRule(s.id, { enabled: e.target.checked })}
-                    aria-describedby={`${id}-name`}
+                    aria-labelledby={`${id}-name`}
                   />
-                  <span>{r.enabled ? 'On' : 'Off'}</span>
+                  <span className="switch-text">{r.enabled ? 'On' : 'Off'}</span>
                 </label>
               </div>
-              <div className="sound-controls">
-                <label className="field">
-                  <span>Priority</span>
-                  <select value={r.priority} onChange={(e) => updateRule(s.id, { priority: e.target.value as Priority })}>
-                    <option value="low">Low (can be muted)</option>
-                    <option value="normal">Normal</option>
-                    <option value="critical">Urgent (stays until tapped)</option>
-                  </select>
-                </label>
-                <label className="field">
-                  <span>
-                    Sensitivity: {Math.round((1 - r.threshold) * 100)}%
-                  </span>
-                  <input
-                    type="range"
-                    min={0.05}
-                    max={0.95}
-                    step={0.05}
-                    // Higher sensitivity = lower confidence threshold.
-                    value={1 - r.threshold}
-                    onChange={(e) => updateRule(s.id, { threshold: +(1 - +e.target.value).toFixed(2) })}
-                    aria-valuetext={`${Math.round((1 - r.threshold) * 100)} percent. Higher catches more but gives more false alarms.`}
-                  />
-                </label>
-                <label className="field">
-                  <span>Show for (seconds)</span>
-                  <input
-                    type="number"
-                    min={2}
-                    max={120}
-                    value={r.durationS || 15}
-                    disabled={r.priority === 'critical'}
-                    onChange={(e) => updateRule(s.id, { durationS: +e.target.value })}
-                  />
-                </label>
-                <label className="field">
-                  <span>Wait before repeating (s)</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={300}
-                    value={r.cooldownS}
-                    onChange={(e) => updateRule(s.id, { cooldownS: +e.target.value })}
-                  />
-                </label>
-                <label className="field">
-                  <span>Colour</span>
-                  <input type="color" value={r.colour} onChange={(e) => updateRule(s.id, { colour: e.target.value })} />
-                </label>
-                <button className="btn btn-secondary" onClick={() => fireTestAlert(s.id)} aria-label={`Show test alert for ${s.name}`}>
-                  Show test alert
-                </button>
-              </div>
+
+              {r.enabled && (
+                <>
+                  <div className="sound-controls">
+                    <label className="field">
+                      <span>Priority</span>
+                      <select
+                        value={r.priority}
+                        onChange={(e) => updateRule(s.id, { priority: e.target.value as Priority })}
+                      >
+                        <option value="low">Low: muted in quiet hours</option>
+                        <option value="normal">Normal</option>
+                        <option value="critical">Urgent: stays until tapped</option>
+                      </select>
+                    </label>
+                    <label className="field">
+                      <span>Sensitivity {sensitivity}%</span>
+                      <input
+                        type="range"
+                        min={0.05}
+                        max={0.95}
+                        step={0.05}
+                        // Higher sensitivity = lower confidence threshold.
+                        value={1 - r.threshold}
+                        onChange={(e) => updateRule(s.id, { threshold: +(1 - +e.target.value).toFixed(2) })}
+                        aria-valuetext={`${sensitivity} percent. Higher catches more but gives more false alarms.`}
+                      />
+                    </label>
+                    <button
+                      className="btn btn-secondary"
+                      onClick={() => fireTestAlert(s.id)}
+                      aria-label={`Show test alert for ${s.name}`}
+                    >
+                      Show test alert
+                    </button>
+                  </div>
+
+                  <details className="more">
+                    <summary>More settings</summary>
+                    <div className="sound-controls">
+                      <label className="field">
+                        <span>Show for (seconds)</span>
+                        <input
+                          type="number"
+                          min={2}
+                          max={120}
+                          value={r.durationS || 15}
+                          disabled={r.priority === 'critical'}
+                          onChange={(e) => updateRule(s.id, { durationS: +e.target.value })}
+                        />
+                      </label>
+                      <label className="field">
+                        <span>Wait before repeating (seconds)</span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={300}
+                          value={r.cooldownS}
+                          onChange={(e) => updateRule(s.id, { cooldownS: +e.target.value })}
+                        />
+                      </label>
+                      <label className="field">
+                        <span>Alert colour</span>
+                        <input
+                          type="color"
+                          value={r.colour}
+                          onChange={(e) => updateRule(s.id, { colour: e.target.value })}
+                        />
+                      </label>
+                    </div>
+                  </details>
+                </>
+              )}
             </li>
           );
         })}

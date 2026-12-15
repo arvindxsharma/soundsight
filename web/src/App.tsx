@@ -46,6 +46,10 @@ export interface AppContext {
   status: ListenerStatus;
   statusDetail: string | undefined;
   lastFrame: Frame | null;
+  /** Latest 0..1 score per sound id, for the live signal board. */
+  liveScores: Record<string, number>;
+  /** When each sound last raised an alert (ms since epoch). */
+  lastFired: Record<string, number>;
   reload: () => Promise<void>;
   setProfiles: (p: Profile[]) => void;
   fireTestAlert: (soundId: string) => void;
@@ -63,6 +67,8 @@ export default function App() {
   const [status, setStatus] = useState<ListenerStatus>('idle');
   const [statusDetail, setStatusDetail] = useState<string>();
   const [lastFrame, setLastFrame] = useState<Frame | null>(null);
+  const [liveScores, setLiveScores] = useState<Record<string, number>>({});
+  const [lastFired, setLastFired] = useState<Record<string, number>>({});
   const [alerts, setAlerts] = useState<ActiveAlert[]>([]);
   const [announcement, setAnnouncement] = useState('');
   const [loadError, setLoadError] = useState<string>();
@@ -129,6 +135,7 @@ export default function App() {
       if (!sound || !rule) return;
       const key = crypto.randomUUID();
       const latencyMs = Math.max(0, Date.now() - d.firstHeardAt + WINDOW_MS);
+      setLastFired((prev) => ({ ...prev, [sound.id]: d.at }));
       showAlert({
         key,
         eventId: null,
@@ -167,6 +174,7 @@ export default function App() {
       for (const c of customSounds) {
         scores[c.id] = similarityToScore(cosineSimilarity(frame.vector, c.prototype));
       }
+      setLiveScores(scores);
       const quiet =
         activeProfile?.quietStart && activeProfile.quietEnd
           ? { start: activeProfile.quietStart, end: activeProfile.quietEnd }
@@ -244,6 +252,8 @@ export default function App() {
     status,
     statusDetail,
     lastFrame,
+    liveScores,
+    lastFired,
     reload,
     setProfiles,
     fireTestAlert,
@@ -270,7 +280,12 @@ export default function App() {
       {!kiosk && (
         <header className="topbar">
           <div className="brand">
-            <span aria-hidden="true">👂</span> SoundSight
+            <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+              <rect x="2" y="2" width="28" height="28" rx="7" />
+              <circle cx="16" cy="16" r="5" />
+              <path d="M8.5 9.5a11 11 0 0 0 0 13M23.5 9.5a11 11 0 0 1 0 13" />
+            </svg>
+            SoundSight
           </div>
           <nav aria-label="Main">
             <ul className="tabs">
@@ -291,6 +306,7 @@ export default function App() {
         </header>
       )}
 
+      <div className="content">
       {notListening && (
         <div className="banner banner-danger" role="alert">
           <strong>Not listening.</strong> {statusDetail} You will not get alerts until this is fixed.
@@ -323,6 +339,7 @@ export default function App() {
         {page === 'caregiver' && <CaregiverPage ctx={ctx} />}
         {page === 'account' && <AccountPage ctx={ctx} onShowSafety={() => setShowSafety(true)} />}
       </main>
+      </div>
 
       <AlertOverlay alerts={alerts} onDismiss={dismiss} />
       {showSafety && (

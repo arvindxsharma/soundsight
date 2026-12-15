@@ -2,8 +2,26 @@ import { useEffect, useState } from 'react';
 import type { AppContext } from '../App';
 import type { SoundEvent } from '../data/types';
 
+/** Newest-first events grouped under "Today", "Yesterday" or a date. */
+function groupByDay(events: SoundEvent[]): [string, SoundEvent[]][] {
+  const today = new Date().toDateString();
+  const yesterday = new Date(Date.now() - 86_400_000).toDateString();
+  const groups = new Map<string, SoundEvent[]>();
+  for (const e of events) {
+    const d = new Date(e.detectedAt);
+    const key =
+      d.toDateString() === today
+        ? 'Today'
+        : d.toDateString() === yesterday
+          ? 'Yesterday'
+          : d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+    groups.set(key, [...(groups.get(key) ?? []), e]);
+  }
+  return [...groups];
+}
+
 export function HistoryPage({ ctx }: { ctx: AppContext }) {
-  const { store, sounds } = ctx;
+  const { store, sounds, rules } = ctx;
   const [events, setEvents] = useState<SoundEvent[] | null>(null);
   const [filter, setFilter] = useState('all');
   const [error, setError] = useState<string>();
@@ -63,53 +81,55 @@ export function HistoryPage({ ctx }: { ctx: AppContext }) {
       {events === null ? (
         <p>Loading…</p>
       ) : shown.length === 0 ? (
-        <p>Nothing here yet.</p>
+        <p className="empty">No sounds yet. Alerts appear here after SoundSight hears something, or after you show a test alert on the Sounds page.</p>
       ) : (
-        <table className="table">
-          <caption className="visually-hidden">Sound history, newest first</caption>
-          <thead>
-            <tr>
-              <th scope="col">Time</th>
-              <th scope="col">Sound</th>
-              <th scope="col">Sure</th>
-              <th scope="col">Seen?</th>
-              <th scope="col">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((e) => {
-              const s = sounds.find((x) => x.id === e.soundId);
-              return (
-                <tr key={e.id}>
-                  <td>{new Date(e.detectedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</td>
-                  <td>
-                    <span aria-hidden="true">{s?.icon ?? '🔊'}</span> {e.soundName}
-                    {e.markedFalseAlarm && <span className="chip-tag">false alarm</span>}
-                  </td>
-                  <td>{Math.round(e.confidence * 100)}%</td>
-                  <td>{e.acknowledgedAt ? 'Yes' : 'No'}</td>
-                  <td className="row-actions">
-                    {!e.markedFalseAlarm && (
+        groupByDay(shown).map(([day, items]) => (
+          <div key={day}>
+            <h2 className="log-day">{day}</h2>
+            <ul className="log">
+              {items.map((e) => {
+                const s = sounds.find((x) => x.id === e.soundId);
+                const time = new Date(e.detectedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+                const colour = rules[e.soundId]?.colour;
+                return (
+                  <li
+                    key={e.id}
+                    className={e.markedFalseAlarm ? 'log-row false-alarm' : 'log-row'}
+                    style={colour ? { ['--sound' as string]: colour } : undefined}
+                  >
+                    <span className="log-time">{time}</span>
+                    <span className="log-swatch" aria-hidden="true" />
+                    <span className="log-what">
+                      <span aria-hidden="true">{s?.icon ?? '🔊'}</span> <span className="log-name">{e.soundName}</span>
+                      {e.markedFalseAlarm && <span className="chip-tag">False alarm</span>}
+                      <span className="log-detail">
+                        {Math.round(e.confidence * 100)}% sure, {e.acknowledgedAt ? 'seen' : 'not seen yet'}
+                      </span>
+                    </span>
+                    <span className="row-actions">
+                      {!e.markedFalseAlarm && (
+                        <button
+                          className="btn btn-small btn-quiet"
+                          aria-label={`Mark ${e.soundName} at ${time} as a false alarm`}
+                          onClick={() => void act(() => store.updateEvent(e.id, { markedFalseAlarm: true }))}
+                        >
+                          False alarm
+                        </button>
+                      )}
                       <button
-                        className="btn btn-small btn-secondary"
-                        onClick={() => void act(() => store.updateEvent(e.id, { markedFalseAlarm: true }))}
+                        className="btn btn-small btn-quiet"
+                        aria-label={`Delete ${e.soundName} at ${time}`}
+                        onClick={() => void act(() => store.deleteEvent(e.id))}
                       >
-                        Mark false alarm
+                        Delete
                       </button>
-                    )}
-                    <button
-                      className="btn btn-small btn-secondary"
-                      aria-label={`Delete ${e.soundName} at ${new Date(e.detectedAt).toLocaleTimeString()}`}
-                      onClick={() => void act(() => store.deleteEvent(e.id))}
-                    >
-                      Delete
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))
       )}
     </section>
   );

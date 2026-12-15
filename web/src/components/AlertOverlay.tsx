@@ -65,9 +65,9 @@ export function AlertOverlay({ alerts, onDismiss }: Props) {
           {top.soundName}
         </h2>
         <p id="alert-detail" className="alert-detail">
-          {top.from ? `Heard on ${top.from}'s device` : 'Heard just now'} at {time} ·{' '}
-          {Math.round(top.confidence * 100)}% sure
-          {top.priority === 'critical' && <> · Stays until you tap “Got it”</>}
+          {top.from ? `Heard on ${top.from}'s device at ${time}` : `Heard at ${time}`}, {Math.round(top.confidence * 100)}%
+          sure.
+          {top.priority === 'critical' && <> This stays until you tap “Got it”.</>}
         </p>
         <div className="alert-actions">
           <button ref={gotIt} className="btn btn-big" onClick={() => onDismiss(top, false)}>
